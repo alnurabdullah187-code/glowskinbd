@@ -18,6 +18,7 @@
     .brand { font-weight: 800; font-size: 1.2rem; letter-spacing: 0.5px; }
     .brand span { color: var(--accent); }
     .nav-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .nav-toggle { display: none; }
     button { border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 0.55rem 0.9rem; border-radius: 10px; cursor: pointer; font-weight: 600; }
     button:hover { border-color: var(--accent-2); }
     .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -44,6 +45,7 @@
     input, select, textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 0.55rem 0.7rem; }
     table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
     th, td { border-bottom: 1px solid var(--border); padding: 0.55rem; text-align: left; }
+    .table-label { display: none; }
     .pay-box { background: var(--card); border: 1px dashed rgba(236,72,153,0.5); border-radius: 12px; padding: 0.9rem; margin: 0.75rem 0; }
     .badge { padding: 0.15rem 0.5rem; border-radius: 6px; font-size: 0.78rem; font-weight: 700; }
     .badge-Pending { background: rgba(245,158,11,0.2); color: #fcd34d; }
@@ -51,16 +53,59 @@
     .badge-Shipped { background: rgba(56,189,248,0.2); color: #7dd3fc; }
     .badge-Cancelled { background: rgba(239,68,68,0.2); color: #fca5a5; }
     .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+
+    @media (width > 767px) {
+      .table-actions > .row { display: contents; }
+    }
+
+    @media (max-width: 767px) {
+      body { overflow-wrap: anywhere; }
+      body, .muted, .tag, .badge, label, table, button, input, select, textarea { font-size: max(16px, 1rem); }
+      button, input, select, textarea { min-width: 44px; min-height: 44px; max-width: 100%; }
+      img, video, iframe, embed, object { max-width: 100%; }
+      img, video { height: auto; }
+      textarea { resize: vertical; }
+
+      .brand { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .nav-toggle { display: inline-flex; align-items: center; justify-content: center; }
+      .nav-toggle[aria-expanded="false"] + .nav-actions { display: none; }
+      .nav-actions { flex: 0 0 100%; display: grid; grid-template-columns: minmax(0, 1fr); }
+
+      .hero { padding: 1.25rem; }
+      .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+      .form-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+      .form-grid > * { min-width: 0; }
+      .drawer-backdrop { padding: 0.75rem; overscroll-behavior: contain; }
+      .modal { padding: 1rem; }
+      .modal-head { gap: 0.75rem; }
+      .modal-head button { flex-shrink: 0; }
+
+      table { display: block; }
+      thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      tbody { display: grid; gap: 0.75rem; }
+      tbody tr { display: block; border: 1px solid var(--border); border-radius: 10px; padding: 0.25rem 0.75rem; }
+      td, td.table-actions { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0.75rem; padding: 0.55rem 0; }
+      td:last-child { border-bottom: 0; }
+      .table-label { display: block; color: var(--muted); }
+    }
   </style>
 </head>
 <body>
   <header><div class="nav">
     <div class="brand" id="brandName">GLOW<span>SKIN</span> BD</div>
-    <div class="nav-actions">
+    <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navActions">মেনু</button>
+    <nav class="nav-actions" id="navActions" aria-label="স্টোর">
       <button onclick="openModal('cart')">কার্ট (<span id="cartCount">0</span>)</button>
       <button onclick="openModal('orders')">আমার অর্ডার</button>
       <button class="btn-primary" onclick="openAdminGate()">অ্যাডমিন / কন্ট্রোল</button>
-    </div>
+    </nav>
   </div></header>
   <main class="container">
     <section class="hero"><div>
@@ -73,8 +118,8 @@
     </div>
     <section class="grid" id="productGrid"></section>
   </main>
-  <div class="drawer-backdrop" id="modalBackdrop" onclick="if(event.target===this)closeModal()"><div class="modal">
-    <div class="modal-head"><h2 id="modalTitle">Modal</h2><button onclick="closeModal()">বন্ধ করুন</button></div>
+  <div class="drawer-backdrop" id="modalBackdrop" onclick="if(event.target===this)closeModal()"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head"><h2 id="modalTitle">Modal</h2><button id="modalClose" onclick="closeModal()">বন্ধ করুন</button></div>
     <div id="modalBody"></div>
   </div></div>
   <script>
@@ -88,6 +133,34 @@
       ], cart:[], orders:[]
     };
     let state=loadState(), adminUnlocked=false, adminTab='products';
+    const navToggle = document.getElementById('navToggle');
+    const navActions = document.getElementById('navActions');
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const pageHeader = document.querySelector('header');
+    const pageMain = document.querySelector('main');
+    let modalTrigger;
+
+    navToggle.addEventListener('click', () => {
+      const isOpen = navToggle.getAttribute('aria-expanded') === 'true';
+      navToggle.setAttribute('aria-expanded', String(!isOpen));
+    });
+    navActions.addEventListener('click', event => {
+      const action = event.target.closest('button');
+      if (!action) return;
+      if (modalBackdrop.classList.contains('open')) modalTrigger = action;
+      if (navToggle.getAttribute('aria-expanded') !== 'true') return;
+      navToggle.setAttribute('aria-expanded', 'false');
+      if (!modalBackdrop.classList.contains('open')) navToggle.focus();
+    });
+    pageHeader.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || navToggle.getAttribute('aria-expanded') !== 'true' || !navToggle.getClientRects().length) return;
+      navToggle.setAttribute('aria-expanded', 'false');
+      navToggle.focus();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && modalBackdrop.classList.contains('open')) closeModal();
+    });
+
     function loadState(){try{const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return structuredClone(DEFAULT_STATE);const parsed=JSON.parse(raw);return{settings:{...DEFAULT_STATE.settings,...(parsed.settings||{})},products:Array.isArray(parsed.products)?parsed.products:DEFAULT_STATE.products,cart:Array.isArray(parsed.cart)?parsed.cart:[],orders:Array.isArray(parsed.orders)?parsed.orders:[]};}catch{return structuredClone(DEFAULT_STATE);}}
     function saveState(){localStorage.setItem(STORAGE_KEY,JSON.stringify(state));updateHeader();}
     function updateHeader(){const s=state.settings,parts=s.brand.split(' ');document.getElementById('brandName').innerHTML=`${esc(parts[0]||'GLOW')}<span>${esc(parts.slice(1).join(' ')||'SKIN')}</span>`;document.getElementById('heroTitle').textContent=s.heroTitle;document.getElementById('heroSubtitle').textContent=s.heroSubtitle;document.getElementById('cartCount').textContent=state.cart.reduce((sum,item)=>sum+item.qty,0);document.title=`${s.brand} — Store & Admin`;}
@@ -95,21 +168,81 @@
     function renderCategories(){const sel=document.getElementById('categoryFilter'),current=sel.value,cats=['ALL',...new Set(state.products.map(p=>p.category).filter(Boolean))];sel.innerHTML=cats.map(c=>`<option value="${esc(c)}">${c==='ALL'?'সব ক্যাটাগরি':esc(c)}</option>`).join('');if(cats.includes(current))sel.value=current;}
     function renderProducts(){const q=(document.getElementById('searchInput').value||'').toLowerCase().trim(),cat=document.getElementById('categoryFilter').value,list=state.products.filter(p=>(cat==='ALL'||p.category===cat)&&(!q||p.name.toLowerCase().includes(q)||(p.desc||'').toLowerCase().includes(q))),grid=document.getElementById('productGrid');if(!list.length){grid.innerHTML='<p class="muted">কোনো প্রোডাক্ট পাওয়া যায়নি।</p>';return;}grid.innerHTML=list.map(p=>`<div class="card"><div><span class="tag">${esc(p.category||'General')}</span><h3 style="margin:0.5rem 0 0.25rem;">${esc(p.name)}</h3><p class="muted">${esc(p.desc||'')}</p></div><div><div class="row" style="justify-content:space-between;margin-bottom:0.6rem;"><span class="price">${state.settings.currency}${Number(p.price)}</span><span class="muted">স্টক: ${Number(p.stock)}</span></div><button class="btn-primary" style="width:100%;" ${p.stock<=0?'disabled':''} onclick="addToCart('${p.id}')">${p.stock<=0?'স্টক শেষ':'কার্টে যোগ করুন'}</button></div></div>`).join('');}
     function addToCart(id){const prod=state.products.find(p=>p.id===id);if(!prod||prod.stock<=0)return;const existing=state.cart.find(i=>i.id===id);if(existing){if(existing.qty<prod.stock)existing.qty+=1;}else state.cart.push({id,qty:1});saveState();alert('কার্টে যোগ করা হয়েছে।');}
-    function openModal(type){const backdrop=document.getElementById('modalBackdrop'),title=document.getElementById('modalTitle'),body=document.getElementById('modalBody');backdrop.classList.add('open');if(type==='cart'){title.textContent='কার্ট ও বিকাশ/নগদ চেকআউট';renderCartModal(body);}else if(type==='orders'){title.textContent='অর্ডার তালিকা (এই ডিভাইসের)';renderOrdersModal(body);}else if(type==='admin'){title.textContent='অ্যাডমিন কন্ট্রোল প্যানেল';renderAdminModal(body);}}
-    function closeModal(){document.getElementById('modalBackdrop').classList.remove('open');}
-    function renderCartModal(body){const items=state.cart.map(c=>{const p=state.products.find(x=>x.id===c.id);return p?{...p,qty:c.qty,lineTotal:p.price*c.qty}:null;}).filter(Boolean),subtotal=items.reduce((s,i)=>s+i.lineTotal,0),s=state.settings;if(!items.length){body.innerHTML='<p class="muted">আপনার কার্ট খালি।</p>';return;}body.innerHTML=`<table><thead><tr><th>প্রোডাক্ট</th><th>পরিমাণ</th><th>মোট</th><th></th></tr></thead><tbody>${items.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${s.currency}${i.lineTotal}</td><td><button class="btn-danger" onclick="removeCartItem('${i.id}')">বাদ</button></td></tr>`).join('')}</tbody></table><div class="pay-box"><strong>পেমেন্ট তথ্য:</strong><br/>বিকাশ (${esc(s.bkashType)}): <b>${esc(s.bkashNumber)}</b> | নগদ (${esc(s.nagadType)}): <b>${esc(s.nagadNumber)}</b></div><form onsubmit="submitOrder(event)" class="form-grid"><div><label>আপনার নাম</label><input name="customer" required /></div><div><label>ফোন নম্বর</label><input name="phone" required /></div><div><label>ডেলিভারি এলাকা</label><select name="zone" id="zoneSelect" onchange="updateCheckoutTotal(${subtotal})"><option value="inside">ঢাকা/চট্টগ্রাম মেট্রো (${s.currency}${s.deliveryInside})</option><option value="outside">অন্যান্য এলাকা (${s.currency}${s.deliveryOutside})</option></select></div><div><label>পেমেন্ট মেথড</label><select name="method"><option value="bKash">বিকাশ (bKash)</option><option value="Nagad">নগদ (Nagad)</option></select></div><div><label>যে নম্বর থেকে টাকা পাঠিয়েছেন</label><input name="sender" required /></div><div><label>Transaction ID (TrxID)</label><input name="trxId" required /></div><div style="grid-column:1/-1;"><label>সম্পূর্ণ ঠিকানা</label><textarea name="address" rows="2" required></textarea></div><div style="grid-column:1/-1;" class="row" style="justify-content:space-between;"><strong id="checkoutTotal">সর্বমোট: ${s.currency}${subtotal+Number(s.deliveryInside)}</strong><button class="btn-ok" type="submit">অর্ডার কনফার্ম করুন</button></div></form>`;}
+    function openModal(type) {
+      if (!modalBackdrop.classList.contains('open')) modalTrigger = document.activeElement;
+      const title = document.getElementById('modalTitle');
+      const body = document.getElementById('modalBody');
+      if (type === 'cart') {
+        title.textContent = 'কার্ট ও বিকাশ/নগদ চেকআউট';
+        renderCartModal(body);
+      } else if (type === 'orders') {
+        title.textContent = 'অর্ডার তালিকা (এই ডিভাইসের)';
+        renderOrdersModal(body);
+      } else if (type === 'admin') {
+        title.textContent = 'অ্যাডমিন কন্ট্রোল প্যানেল';
+        renderAdminModal(body);
+      }
+      modalBackdrop.classList.add('open');
+      pageHeader.inert = true;
+      pageMain.inert = true;
+      modalBackdrop.scrollTop = 0;
+      document.getElementById('modalClose').focus();
+    }
+    function closeModal() {
+      modalBackdrop.classList.remove('open');
+      pageHeader.inert = false;
+      pageMain.inert = false;
+      const focusTarget = modalTrigger?.getClientRects().length ? modalTrigger : navToggle;
+      focusTarget.focus();
+    }
+
+    function renderTable(headers, rows, actionColumn = -1) {
+      return `<table role="table">
+        <thead role="rowgroup"><tr role="row">${headers.map(header => `<th role="columnheader" scope="col">${header}</th>`).join('')}</tr></thead>
+        <tbody role="rowgroup">${rows.map(row => `<tr role="row">${row.map((cell, index) => `
+          <td role="cell"${index === actionColumn ? ' class="row table-actions"' : ''}>
+            <span class="table-label" aria-hidden="true">${headers[index]}</span>
+            <div${index === actionColumn ? ' class="row"' : ''}>${cell}</div>
+          </td>
+        `).join('')}</tr>`).join('')}</tbody>
+      </table>`;
+    }
+    function renderCartModal(body){const items=state.cart.map(c=>{const p=state.products.find(x=>x.id===c.id);return p?{...p,qty:c.qty,lineTotal:p.price*c.qty}:null;}).filter(Boolean),subtotal=items.reduce((s,i)=>s+i.lineTotal,0),s=state.settings;if(!items.length){body.innerHTML='<p class="muted">আপনার কার্ট খালি।</p>';return;}body.innerHTML=`${renderTable(['প্রোডাক্ট', 'পরিমাণ', 'মোট', ''], items.map(i => [
+      esc(i.name),
+      i.qty,
+      `${s.currency}${i.lineTotal}`,
+      `<button class="btn-danger" onclick="removeCartItem('${i.id}')">বাদ</button>`
+    ]))}<div class="pay-box"><strong>পেমেন্ট তথ্য:</strong><br/>বিকাশ (${esc(s.bkashType)}): <b>${esc(s.bkashNumber)}</b> | নগদ (${esc(s.nagadType)}): <b>${esc(s.nagadNumber)}</b></div><form onsubmit="submitOrder(event)" class="form-grid"><div><label>আপনার নাম</label><input name="customer" required /></div><div><label>ফোন নম্বর</label><input name="phone" required /></div><div><label>ডেলিভারি এলাকা</label><select name="zone" id="zoneSelect" onchange="updateCheckoutTotal(${subtotal})"><option value="inside">ঢাকা/চট্টগ্রাম মেট্রো (${s.currency}${s.deliveryInside})</option><option value="outside">অন্যান্য এলাকা (${s.currency}${s.deliveryOutside})</option></select></div><div><label>পেমেন্ট মেথড</label><select name="method"><option value="bKash">বিকাশ (bKash)</option><option value="Nagad">নগদ (Nagad)</option></select></div><div><label>যে নম্বর থেকে টাকা পাঠিয়েছেন</label><input name="sender" required /></div><div><label>Transaction ID (TrxID)</label><input name="trxId" required /></div><div style="grid-column:1/-1;"><label>সম্পূর্ণ ঠিকানা</label><textarea name="address" rows="2" required></textarea></div><div style="grid-column:1/-1;" class="row" style="justify-content:space-between;"><strong id="checkoutTotal">সর্বমোট: ${s.currency}${subtotal+Number(s.deliveryInside)}</strong><button class="btn-ok" type="submit">অর্ডার কনফার্ম করুন</button></div></form>`;}
     function updateCheckoutTotal(subtotal){const zone=document.getElementById('zoneSelect')?.value||'inside',del=zone==='inside'?Number(state.settings.deliveryInside):Number(state.settings.deliveryOutside),el=document.getElementById('checkoutTotal');if(el)el.textContent=`সর্বমোট: ${state.settings.currency}${subtotal+del}`;}
     function removeCartItem(id){state.cart=state.cart.filter(i=>i.id!==id);saveState();renderCartModal(document.getElementById('modalBody'));}
     function submitOrder(e){e.preventDefault();const fd=new FormData(e.target),items=state.cart.map(c=>{const p=state.products.find(x=>x.id===c.id);return p?{id:p.id,name:p.name,price:p.price,qty:c.qty}:null;}).filter(Boolean);if(!items.length)return;const subtotal=items.reduce((s,i)=>s+i.price*i.qty,0),delivery=fd.get('zone')==='inside'?Number(state.settings.deliveryInside):Number(state.settings.deliveryOutside);items.forEach(it=>{const p=state.products.find(x=>x.id===it.id);if(p)p.stock=Math.max(0,Number(p.stock)-it.qty);});const order={id:'ORD-'+Date.now().toString().slice(-6),date:new Date().toLocaleString('bn-BD'),customer:fd.get('customer'),phone:fd.get('phone'),address:fd.get('address'),method:fd.get('method'),sender:fd.get('sender'),trxId:fd.get('trxId'),items,subtotal,delivery,total:subtotal+delivery,status:'Pending'};state.orders.unshift(order);state.cart=[];saveState();renderProducts();alert(`অর্ডার গ্রহণ করা হয়েছে! কোড: ${order.id}`);openModal('orders');}
-    function renderOrdersModal(body){if(!state.orders.length){body.innerHTML='<p class="muted">এখনো কোনো অর্ডার নেই।</p>';return;}body.innerHTML=`<table><thead><tr><th>কোড</th><th>ক্রেতা</th><th>মেথড / TrxID</th><th>মোট</th><th>স্ট্যাটাস</th></tr></thead><tbody>${state.orders.map(o=>`<tr><td><b>${esc(o.id)}</b><br/><span class="muted">${esc(o.date)}</span></td><td>${esc(o.customer)}<br/><span class="muted">${esc(o.phone)}</span></td><td>${esc(o.method)}<br/><span class="muted">${esc(o.trxId)}</span></td><td>${state.settings.currency}${o.total}</td><td><span class="badge badge-${esc(o.status)}">${esc(o.status)}</span></td></tr>`).join('')}</tbody></table>`;}
+    function renderOrdersModal(body){if(!state.orders.length){body.innerHTML='<p class="muted">এখনো কোনো অর্ডার নেই।</p>';return;}body.innerHTML=`${renderTable(['কোড', 'ক্রেতা', 'মেথড / TrxID', 'মোট', 'স্ট্যাটাস'], state.orders.map(o => [
+      `<b>${esc(o.id)}</b><br/><span class="muted">${esc(o.date)}</span>`,
+      `${esc(o.customer)}<br/><span class="muted">${esc(o.phone)}</span>`,
+      `${esc(o.method)}<br/><span class="muted">${esc(o.trxId)}</span>`,
+      `${state.settings.currency}${o.total}`,
+      `<span class="badge badge-${esc(o.status)}">${esc(o.status)}</span>`
+    ]))}`;}
     function openAdminGate(){if(adminUnlocked)return openModal('admin');const pin=prompt('অ্যাডমিন PIN লিখুন (ডিফল্ট: 1234):');if(pin===state.settings.adminPin){adminUnlocked=true;openModal('admin');}else if(pin!==null)alert('ভুল PIN!');}
     function renderAdminModal(body){body.innerHTML=`<div class="tabs"><button class="${adminTab==='products'?'active':''}" onclick="adminTab='products';renderAdminModal(document.getElementById('modalBody'))">প্রোডাক্ট</button><button class="${adminTab==='orders'?'active':''}" onclick="adminTab='orders';renderAdminModal(document.getElementById('modalBody'))">অর্ডার (${state.orders.length})</button><button class="${adminTab==='settings'?'active':''}" onclick="adminTab='settings';renderAdminModal(document.getElementById('modalBody'))">বিকাশ/নগদ ও সেটিংস</button><button class="${adminTab==='backup'?'active':''}" onclick="adminTab='backup';renderAdminModal(document.getElementById('modalBody'))">ব্যাকআপ (JSON)</button></div><div id="adminContent"></div>`;const box=document.getElementById('adminContent');if(adminTab==='products')renderAdminProducts(box);if(adminTab==='orders')renderAdminOrders(box);if(adminTab==='settings')renderAdminSettings(box);if(adminTab==='backup')renderAdminBackup(box);}
-    function renderAdminProducts(box){box.innerHTML=`<form onsubmit="saveProduct(event)" class="form-grid" style="margin-bottom:1rem;"><input type="hidden" name="id" id="prodId"/><div><label>নাম</label><input name="name" id="prodName" required/></div><div><label>ক্যাটাগরি</label><input name="category" id="prodCat" required/></div><div><label>দাম</label><input type="number" name="price" id="prodPrice" required/></div><div><label>স্টক</label><input type="number" name="stock" id="prodStock" required/></div><div style="grid-column:1/-1;"><label>বিবরণ</label><input name="desc" id="prodDesc"/></div><div style="grid-column:1/-1;" class="row"><button class="btn-ok" type="submit">সেভ করুন</button><button type="button" onclick="resetProductForm()">রিসেট</button></div></form><table><thead><tr><th>নাম</th><th>ক্যাটাগরি</th><th>দাম</th><th>স্টক</th><th>অ্যাকশন</th></tr></thead><tbody>${state.products.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.category)}</td><td>${state.settings.currency}${p.price}</td><td>${p.stock}</td><td class="row"><button onclick="editProduct('${p.id}')">এডিট</button><button class="btn-danger" onclick="deleteProduct('${p.id}')">ডিলিট</button></td></tr>`).join('')}</tbody></table>`;}
+    function renderAdminProducts(box){box.innerHTML=`<form onsubmit="saveProduct(event)" class="form-grid" style="margin-bottom:1rem;"><input type="hidden" name="id" id="prodId"/><div><label>নাম</label><input name="name" id="prodName" required/></div><div><label>ক্যাটাগরি</label><input name="category" id="prodCat" required/></div><div><label>দাম</label><input type="number" name="price" id="prodPrice" required/></div><div><label>স্টক</label><input type="number" name="stock" id="prodStock" required/></div><div style="grid-column:1/-1;"><label>বিবরণ</label><input name="desc" id="prodDesc"/></div><div style="grid-column:1/-1;" class="row"><button class="btn-ok" type="submit">সেভ করুন</button><button type="button" onclick="resetProductForm()">রিসেট</button></div></form>${renderTable(['নাম', 'ক্যাটাগরি', 'দাম', 'স্টক', 'অ্যাকশন'], state.products.map(p => [
+      esc(p.name),
+      esc(p.category),
+      `${state.settings.currency}${p.price}`,
+      p.stock,
+      `<button onclick="editProduct('${p.id}')">এডিট</button><button class="btn-danger" onclick="deleteProduct('${p.id}')">ডিলিট</button>`
+    ]), 4)}`;}
     function editProduct(id){const p=state.products.find(x=>x.id===id);if(!p)return;document.getElementById('prodId').value=p.id;document.getElementById('prodName').value=p.name;document.getElementById('prodCat').value=p.category;document.getElementById('prodPrice').value=p.price;document.getElementById('prodStock').value=p.stock;document.getElementById('prodDesc').value=p.desc||'';}
     function resetProductForm(){['prodId','prodName','prodCat','prodPrice','prodStock','prodDesc'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});}
     function saveProduct(e){e.preventDefault();const fd=new FormData(e.target),id=fd.get('id')||('p'+Date.now()),item={id,name:fd.get('name'),category:fd.get('category'),price:Number(fd.get('price')),stock:Number(fd.get('stock')),desc:fd.get('desc')||''},idx=state.products.findIndex(p=>p.id===id);if(idx>=0)state.products[idx]=item;else state.products.push(item);saveState();renderCategories();renderProducts();renderAdminModal(document.getElementById('modalBody'));}
     function deleteProduct(id){if(!confirm('প্রোডাক্টটি মুছে ফেলবেন?'))return;state.products=state.products.filter(p=>p.id!==id);saveState();renderCategories();renderProducts();renderAdminModal(document.getElementById('modalBody'));}
-    function renderAdminOrders(box){if(!state.orders.length){box.innerHTML='<p class="muted">কোনো অর্ডার নেই।</p>';return;}box.innerHTML=`<table><thead><tr><th>অর্ডার</th><th>ক্রেতা / ঠিকানা</th><th>পেমেন্ট</th><th>মোট</th><th>স্ট্যাটাস</th></tr></thead><tbody>${state.orders.map(o=>`<tr><td><b>${esc(o.id)}</b><br/><span class="muted">${esc(o.date)}</span></td><td>${esc(o.customer)} (${esc(o.phone)})<br/><span class="muted">${esc(o.address)}</span></td><td>${esc(o.method)} | Sender: ${esc(o.sender)}<br/>TrxID: <b>${esc(o.trxId)}</b></td><td>${state.settings.currency}${o.total}</td><td><select onchange="updateOrderStatus('${o.id}',this.value)">${['Pending','Paid','Shipped','Cancelled'].map(st=>`<option value="${st}" ${o.status===st?'selected':''}>${st}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>`;}
+    function renderAdminOrders(box){if(!state.orders.length){box.innerHTML='<p class="muted">কোনো অর্ডার নেই।</p>';return;}box.innerHTML=`${renderTable(['অর্ডার', 'ক্রেতা / ঠিকানা', 'পেমেন্ট', 'মোট', 'স্ট্যাটাস'], state.orders.map(o => [
+      `<b>${esc(o.id)}</b><br/><span class="muted">${esc(o.date)}</span>`,
+      `${esc(o.customer)} (${esc(o.phone)})<br/><span class="muted">${esc(o.address)}</span>`,
+      `${esc(o.method)} | Sender: ${esc(o.sender)}<br/>TrxID: <b>${esc(o.trxId)}</b>`,
+      `${state.settings.currency}${o.total}`,
+      `<select onchange="updateOrderStatus('${o.id}',this.value)">${['Pending','Paid','Shipped','Cancelled'].map(st=>`<option value="${st}" ${o.status===st?'selected':''}>${st}</option>`).join('')}</select>`
+    ]))}`;}
     function updateOrderStatus(id,status){const o=state.orders.find(x=>x.id===id);if(o){o.status=status;saveState();}}
     function renderAdminSettings(box){const s=state.settings;box.innerHTML=`<form onsubmit="saveSettings(event)" class="form-grid"><div><label>ব্র্যান্ড নাম</label><input name="brand" value="${esc(s.brand)}" required/></div><div><label>অ্যাডমিন PIN</label><input name="adminPin" value="${esc(s.adminPin)}" required/></div><div style="grid-column:1/-1;"><label>হিরো টাইটেল</label><input name="heroTitle" value="${esc(s.heroTitle)}" required/></div><div style="grid-column:1/-1;"><label>হিরো সাবটাইটেল</label><input name="heroSubtitle" value="${esc(s.heroSubtitle)}" required/></div><div><label>বিকাশ নম্বর</label><input name="bkashNumber" value="${esc(s.bkashNumber)}" required/></div><div><label>বিকাশ ধরন</label><input name="bkashType" value="${esc(s.bkashType)}" required/></div><div><label>নগদ নম্বর</label><input name="nagadNumber" value="${esc(s.nagadNumber)}" required/></div><div><label>নগদ ধরন</label><input name="nagadType" value="${esc(s.nagadType)}" required/></div><div><label>ডেলিভারি (মেট্রো)</label><input type="number" name="deliveryInside" value="${s.deliveryInside}" required/></div><div><label>ডেলিভারি (বাইরে)</label><input type="number" name="deliveryOutside" value="${s.deliveryOutside}" required/></div><div style="grid-column:1/-1;"><button class="btn-ok" type="submit">সেটিংস সেভ করুন</button></div></form>`;}
     function saveSettings(e){e.preventDefault();const fd=new FormData(e.target);state.settings={...state.settings,brand:fd.get('brand'),adminPin:fd.get('adminPin'),heroTitle:fd.get('heroTitle'),heroSubtitle:fd.get('heroSubtitle'),bkashNumber:fd.get('bkashNumber'),bkashType:fd.get('bkashType'),nagadNumber:fd.get('nagadNumber'),nagadType:fd.get('nagadType'),deliveryInside:Number(fd.get('deliveryInside')),deliveryOutside:Number(fd.get('deliveryOutside'))};saveState();renderProducts();alert('সেটিংস আপডেট হয়েছে।');}
